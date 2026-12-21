@@ -1,0 +1,6 @@
+node_modules/
+release/
+dist/
+backlit/
+*.log
+.DS_Store

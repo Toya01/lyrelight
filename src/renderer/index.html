@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lyrelight</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https://*.mzstatic.com">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="hero">
+    <div id="glowfx" aria-hidden="true">
+      <div class="gl bloom"><div class="ring"></div></div>
+      <div class="gl soft"><div class="ring"></div></div>
+      <div class="gl edge"><div class="ring"></div></div>
+    </div>
+    <canvas id="grain"></canvas>
+    <canvas id="sky"></canvas>
+    <div id="stage" class="karaoke">
+      <div id="prev" class="line dim"></div>
+      <div id="cur" class="line cur"></div>
+      <div id="next" class="line dim"></div>
+      <div id="next2" class="line dim faint"></div>
+      <div id="thread"></div>
+      <div id="status"></div>
+    </div>
+
+    <!-- app chrome (hidden in the desktop overlay) -->
+    <div id="brand" class="chrome"><img src="../icon.png" alt=""><span>Lyrelight</span></div>
+    <div id="toolbar" class="chrome pill">
+      <button data-menu="size">Size</button>
+      <button data-menu="font">Font</button>
+      <button data-menu="screen">Screen</button>
+      <button data-menu="aesthetics">Aesthetics</button>
+    </div>
+    <div id="popover" class="chrome"></div>
+
+    <div id="topright" class="chrome">
+      <div class="pill" id="sources">
+        <button class="src" id="src-spotify" title="Spotify"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#1ed760"/><path d="M6 9c4-1.2 8-.9 12 1M6.8 12.5c3.3-.9 6.5-.6 9.5 1M7.5 15.7c2.6-.6 5-.4 7.4.8" stroke="#000" stroke-width="1.7" fill="none" stroke-linecap="round"/></svg><i class="dot"></i></button>
+        <button class="src" id="src-music" title="Apple Music"><svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="6" fill="#fff"/><path d="M9.5 17V7.5l7-1.5v9.5" stroke="#fa3a57" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="8" cy="17" r="1.9" fill="#fa3a57"/><circle cx="15.5" cy="15.5" r="1.9" fill="#fa3a57"/></svg><i class="dot"></i></button>
+      </div>
+      <div class="pill">
+        <button class="ico" id="btn-lock" title="Lock — hide controls (L)"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></button>
+        <button class="ico" id="btn-refresh" title="Reload lyrics"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v4.5h-4.5"/></svg></button>
+      </div>
+    </div>
+
+    <button class="arrow chrome" id="arrow-l" aria-label="Previous style"><svg viewBox="0 0 24 48"><polyline points="18,6 6,24 18,42"/></svg></button>
+    <button class="arrow chrome" id="arrow-r" aria-label="Next style"><svg viewBox="0 0 24 48"><polyline points="6,6 18,24 6,42"/></svg></button>
+
+    <div id="info" class="chrome">
+      <div class="kicker" id="info-kicker">Motion scenes</div>
+      <h1 id="info-name">Constellation</h1>
+      <p id="info-desc"></p>
+      <div class="btns">
+        <button id="btn-select" class="primary"></button>
+        <button id="btn-pin" class="round" title="Pin this style as your default (free)"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6z"/><path d="M12 15v6"/></svg></button>
+      </div>
+    </div>
+    <div id="demo-tag" class="chrome">Demo preview · pick a style and press Select to use it with your music</div>
+    <div id="dots" class="chrome"></div>
+  </section>
+
+  <section id="all" class="chrome">
+    <h2>All styles</h2>
+    <div id="grid"></div>
+  </section>
+
+  <script src="palette.js"></script>
+  <script src="constellation.js"></script>
+  <script src="branches.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

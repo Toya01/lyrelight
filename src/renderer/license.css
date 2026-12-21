@@ -1,0 +1,23 @@
+html, body { margin: 0; height: 100%; overflow: hidden; user-select: none; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; color: #fff;
+  background:
+    linear-gradient(180deg, rgba(0,0,0,0) 45%, rgba(0,0,0,.85) 100%),
+    radial-gradient(60% 70% at 100% 70%, rgba(190,100,40,.65), transparent 70%),
+    radial-gradient(100% 90% at 20% 20%, #1c4a6e 0%, #0d2238 55%, transparent 90%), #060b12; }
+#grain { position: fixed; inset: 0; width: 100%; height: 100%; opacity: .45; mix-blend-mode: overlay; pointer-events: none; }
+main { position: relative; box-sizing: border-box; height: 100%; padding: 46px 45px 30px; display: flex; flex-direction: column; }
+h1 { margin: 0 0 12px; font: 400 44px/1.1 Georgia, "Times New Roman", serif; letter-spacing: -.01em; }
+.sub { margin: 0 0 30px; font-size: 16px; color: rgba(255,255,255,.82); }
+.field { display: flex; align-items: center; height: 54px; border-radius: 999px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.1); padding: 0 8px 0 22px; backdrop-filter: blur(10px); transition: border-color .2s; }
+.field:focus-within { border-color: rgba(255,255,255,.45); }
+#key { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #fff; font: 500 15px Consolas, "Cascadia Mono", monospace; letter-spacing: .04em; user-select: text; text-transform: uppercase; }
+#key::placeholder { color: rgba(255,255,255,.32); }
+#paste { height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: rgba(255,255,255,.16); color: #fff; font: 600 14px inherit; font-family: inherit; cursor: pointer; transition: background .2s; }
+#paste:hover { background: rgba(255,255,255,.26); }
+#msg { min-height: 20px; margin: 10px 4px 0; font-size: 13.5px; color: rgba(255,255,255,.6); }
+#msg.err { color: #ff9a9a; } #msg.ok { color: #8dffb4; }
+#unlock { margin-top: 6px; align-self: flex-start; height: 54px; padding: 0 28px; display: flex; align-items: center; gap: 10px; border-radius: 999px; border: 0; background: rgba(255,255,255,.18); color: rgba(255,255,255,.5); font: 600 18px inherit; font-family: inherit; cursor: default; transition: background .2s, color .2s, transform .15s; }
+#unlock svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#unlock:not(:disabled) { background: #fff; color: #000; cursor: pointer; }
+#unlock:not(:disabled):hover { transform: translateY(-1px); }
+#get { margin-top: auto; color: rgba(255,255,255,.78); font-weight: 600; font-size: 15px; text-decoration: none; align-self: flex-start; }
+#get:hover { color: #fff; text-decoration: underline; }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lyrelight License</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="license.css">
+</head>
+<body>
+  <canvas id="grain"></canvas>
+  <main>
+    <h1>Unlock Lyrelight</h1>
+    <p class="sub">Paste the license key from your purchase email.</p>
+    <div class="field">
+      <input id="key" type="text" placeholder="LYRE-XXXX-XXXX-XXXX-XXXX" autocomplete="off" spellcheck="false" autofocus>
+      <button id="paste" type="button">Paste</button>
+    </div>
+    <div id="msg"></div>
+    <button id="unlock" type="button" disabled>
+      <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>
+      <span>Unlock</span>
+    </button>
+    <a id="get" href="#">Get a license key</a>
+  </main>
+  <script src="license.js"></script>
+</body>
+</html>
