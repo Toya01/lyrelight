@@ -11,5 +11,11 @@ contextBridge.exposeInMainWorld('verci', {
   getKey: () => ipcRenderer.invoke('get-key'),
   refresh: () => ipcRenderer.send('refresh'),
   onFullscreen: (cb) => ipcRenderer.on('fs', (_e, v) => cb(v)),
+  recStart: (ext) => ipcRenderer.invoke('rec-start', ext),
+  recChunk: (buf) => ipcRenderer.send('rec-chunk', buf),
+  recStop: () => ipcRenderer.invoke('rec-stop'),
+  audioStart: (who, app) => ipcRenderer.invoke('audio-start', who, app),
+  audioStop: (who) => ipcRenderer.send('audio-stop', who),
+  onAudio: (cb) => ipcRenderer.on('audio-data', (_e, who, b) => cb(who, b)),
   ready: () => ipcRenderer.send('ready'),
 });

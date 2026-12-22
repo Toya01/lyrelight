@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, screen, nativeImage, clipboard, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, screen, nativeImage, clipboard, shell, session, desktopCapturer } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -6,11 +6,12 @@ const { fetchLyrics, fetchArt } = require('./lyrics');
 const { translateLyrics } = require('./translate');
 const license = require('./license');
 
-const DEFAULTS = { style: 'constellation', fontSize: 44, position: 'bottom', color: '#ffffff', accent: '#1ed760', overlay: false, font: 'Modern', grain: true, shake: true, shakeIntensity: 35, translate: true, pinnedStyle: null };
+const DEFAULTS = { style: 'constellation', fontSize: 44, position: 'bottom', color: '#ffffff', accent: '#1ed760', overlay: false, font: 'Modern', grain: true, shake: true, shakeIntensity: 35, translate: true, edge: true, edgeColor: 'pink', pinnedStyle: null };
 const STYLES = { constellation: 'Constellation (stars)', branches: 'Branches (growing stem)', glow: 'Glow (cover-colour light)', karaoke: 'Karaoke (word fill)', kinetic: 'Kinetic (pop in)', minimal: 'Minimal (one line)', messages: 'Native Design (message thread)' };
 const OFFSET_FILE = () => path.join(app.getPath('userData'), 'offsets.json');
 const SETTINGS_FILE = () => path.join(app.getPath('userData'), 'settings.json');
 
+let rec = null, sysAudio = true; const caps = {};   // active recording: { stream, file }
 let win, appWin, tray, settings = { ...DEFAULTS }, offsets = {};
 let track = null;       // { key, title, artist, playing, posMs, updated, endMs, lyrics, status }
 let ps;
@@ -46,7 +47,7 @@ function createAppWindow() {
   appWin = new BrowserWindow({
     width: 1180, height: 760, minWidth: 760, minHeight: 560, backgroundColor: '#000000', title: 'Lyrelight', show: false,
     autoHideMenuBar: true, icon: path.join(__dirname, 'icon.ico'),
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, autoplayPolicy: 'no-user-gesture-required' },
   });
   appWin.setMenuBarVisibility(false);
   wireFs();
@@ -55,7 +56,7 @@ function createAppWindow() {
   appWin.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
     if (i.key === 'F11') { toggleFs(); e.preventDefault(); }
-    else if (i.key === 'Escape' && appWin.isFullScreen()) { appWin.setFullScreen(false); e.preventDefault(); }
+    else if (i.key === 'Escape' && !rec && appWin.isFullScreen()) { appWin.setFullScreen(false); e.preventDefault(); }
   });
 }
 function wireFs() { appWin.on('enter-full-screen', () => send('fs', true)); appWin.on('leave-full-screen', () => send('fs', false)); }
@@ -162,6 +163,57 @@ app.whenReady().then(() => {
   tray.on('click', createAppWindow);
   buildMenu();
   const { ipcMain } = require('electron');
+  // Screen recording: the app window (plus the system's audio, i.e. the song) is captured by the page itself;
+  // main only hands over the window as the capture source and writes the chunks to a file.
+  session.defaultSession.setDisplayMediaRequestHandler(async (request, cb) => {
+    try {
+      if (!appWin || appWin.isDestroyed() || !request.frame || require('electron').webContents.fromFrame(request.frame) !== appWin.webContents) return cb({});
+      const src = (await desktopCapturer.getSources({ types: ['window'] })).find((x) => x.id === appWin.getMediaSourceId());
+      if (!src) return cb({});
+      cb(sysAudio ? { video: src, audio: 'loopback' } : { video: src });
+    } catch { cb({}); }
+  }, { useSystemPicker: false });
+  ipcMain.handle('rec-start', (_e, ext) => {
+    if (!license.isUnlocked() || rec) return null;
+    let dir = null;
+    for (const d of [path.join(app.getPath('downloads'), 'video'), path.join(app.getPath('videos'), 'Lyrelight'), path.join(app.getPath('documents'), 'Lyrelight')]) { try { fs.mkdirSync(d, { recursive: true }); dir = d; break; } catch { /* try the next folder */ } }
+    if (!dir) return null;
+    const d = new Date(), z = (n) => String(n).padStart(2, '0');
+    const song = (track && track.title ? track.title : 'Lyrelight').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Lyrelight';
+    const file = path.join(dir, `${song} - ${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${ext === 'mp4' ? 'mp4' : 'webm'}`);
+    rec = { stream: fs.createWriteStream(file), file };
+    if (appWin && !appWin.isDestroyed()) appWin.setTitle('Lyrelight  ● Recording');
+    return file;
+  });
+  // One-app audio (Spotify / Apple Music only): a small PowerShell helper streams that app's sound as raw PCM
+  // Each user ('rec' = recording, 'viz' = the border lighting) gets its own helper process
+  const stopCap = (who) => { const c = caps[who]; if (c) { try { c.kill(); } catch { /* already gone */ } delete caps[who]; } };
+  ipcMain.handle('audio-start', (_e, who, appName) => new Promise((resolve) => {
+    if (who !== 'rec' && who !== 'viz') return resolve(false);
+    stopCap(who);
+    let done = false, pending = Buffer.alloc(0);
+    const fin = (ok) => { if (done) return; done = true; if (who === 'rec') sysAudio = !ok; if (!ok) stopCap(who); resolve(ok); };
+    const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'loopback.ps1'), '-App', String(appName || 'Spotify')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    caps[who] = ps;
+    ps.stderr.on('data', (d) => { if (/READY/.test(String(d))) fin(true); });
+    ps.stdout.on('data', (d) => {
+      pending = Buffer.concat([pending, d]); const n = pending.length - (pending.length % 8);   // whole stereo float frames only
+      if (n && caps[who] === ps && appWin && !appWin.isDestroyed()) appWin.webContents.send('audio-data', who, pending.subarray(0, n));
+      pending = pending.subarray(n);
+    });
+    ps.on('exit', () => { if (caps[who] === ps) delete caps[who]; fin(false); });
+    ps.on('error', () => fin(false));
+    setTimeout(() => fin(false), 12000);
+  }));
+  ipcMain.on('audio-stop', (_e, who) => { stopCap(who); if (who === 'rec') sysAudio = true; });
+  app.on('before-quit', () => { stopCap('rec'); stopCap('viz'); });
+  ipcMain.on('rec-chunk', (_e, buf) => { if (rec) rec.stream.write(Buffer.from(buf)); });
+  ipcMain.handle('rec-stop', () => new Promise((resolve) => {
+    if (!rec) return resolve(null);
+    const { stream, file } = rec; rec = null;
+    if (appWin && !appWin.isDestroyed()) appWin.setTitle('Lyrelight');
+    stream.end(() => { shell.showItemInFolder(file); resolve(file); });
+  }));
   ipcMain.on('ready', () => { pushSettings(); pushTrack(); });
   ipcMain.on('toggle-fs', toggleFs);
   ipcMain.on('set-setting', (_e, k, v) => { if (!(k in DEFAULTS)) return; setSetting(k, v); if (k === 'overlay') { if (v) ensureOverlay().showInactive(); else if (win && !win.isDestroyed()) win.hide(); } if (k === 'translate' && v) translateTrack(); });

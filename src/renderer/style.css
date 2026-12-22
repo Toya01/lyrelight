@@ -65,9 +65,9 @@ body.app #topright, body.app #toolbar { display: flex; }
 /* scene backgrounds (per style) */
 body.app #hero { background: #000; }
 body.app.st-branches #hero { background:
-    linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,12,6,.85) 92%, #000 100%),
-    radial-gradient(60% 95% at 100% 42%, rgba(120,215,150,.95) 0%, rgba(70,170,110,.5) 42%, transparent 75%),
-    radial-gradient(100% 90% at 35% 30%, #12775a 0%, #0a5038 50%, transparent 85%), #04261b; }
+    linear-gradient(180deg, rgba(0,0,0,0) 62%, rgba(0,8,4,.9) 94%, #000 100%),
+    radial-gradient(65% 90% at 88% 38%, rgba(60,190,115,.42) 0%, rgba(30,120,75,.22) 45%, transparent 75%),
+    radial-gradient(90% 90% at 18% 22%, #0d4a33 0%, #07301f 52%, transparent 88%), #031a11; }
 body.app.st-glow #hero { background: linear-gradient(180deg, rgba(0,0,0,0) 70%, #000 100%), #050507; }
 body.app.st-karaoke #hero, body.app.st-kinetic #hero, body.app.st-minimal #hero { background:
     linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.88) 92%, #000 100%),
@@ -141,7 +141,7 @@ body.app #status { position: absolute; bottom: 14px; right: 18px; }
 .card .badge { position: absolute; top: 10px; right: 10px; font: 600 12px var(--lf); background: #fff; color: #111; padding: 5px 12px; border-radius: 999px; display: none; }
 .card.sel .badge { display: block; }
 .k-constellation { background: radial-gradient(circle at 80% 40%, rgba(160,135,230,.9), transparent 60%), linear-gradient(135deg, #34309a, #05030f); }
-.k-branches { background: radial-gradient(circle at 85% 40%, rgba(120,215,150,.95), transparent 60%), linear-gradient(135deg, #12775a, #04261b); }
+.k-branches { background: radial-gradient(circle at 80% 40%, rgba(30,215,96,.4), transparent 60%), linear-gradient(135deg, #06140d, #000); }
 .k-glow { background: radial-gradient(closest-side, #08080b 70%, transparent 71%), conic-gradient(#ff2fb3, #8f3dff, #2fa8ff, #ff5a7a, #ff2fb3); }
 .k-karaoke { background: radial-gradient(circle at 90% 85%, rgba(255,150,80,.85), transparent 60%), linear-gradient(135deg, #2f78a8, #14274a); }
 .k-kinetic { background: radial-gradient(circle at 15% 80%, rgba(255,77,141,.8), transparent 60%), linear-gradient(135deg, #3a2a8a, #10102a); }
@@ -189,3 +189,12 @@ body.app.fs .w .tr { font-size: .34em; }
 @keyframes bshake { 0% { translate: 0 0; } 15% { translate: 0 -7px; } 30% { translate: 0 6px; } 45% { translate: 0 -4px; } 60% { translate: 0 3px; } 80% { translate: 0 -1px; } 100% { translate: 0 0; } }
 @keyframes bpop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 .k-messages { background: linear-gradient(160deg, #1c4f9c, #060d1f); }
+
+/* recording */
+body.recording #btn-rec svg circle:first-child { stroke: #ff3b3b; }
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 50; padding: 11px 20px; border-radius: 999px; background: rgba(30,30,36,.92); color: #fff; font: 600 14px var(--lf); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+
+/* audio edge lighting */
+#edge { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; display: none; z-index: 1; }
+body.app.fs.edge-on #edge { display: block; }
+body.edge-pref #btn-edge { background: rgba(255,255,255,.14); }

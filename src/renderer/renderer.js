@@ -77,6 +77,7 @@ window.verci.onSettings((s) => {
   root.setProperty('--size', s.fontSize + 'px'); root.setProperty('--accent', s.accent);
   root.setProperty('--color', s.color); root.setProperty('--lf', font);
   document.body.classList.toggle('nograin', s.grain === false);
+  document.body.classList.toggle('edge-pref', s.edge !== false); edgeApply();
   window.TR_ON = s.translate !== false;
   // A pinned style opens already selected: with a licence it goes straight to your music in that style
   if (isApp && !autoLiveDone && s.unlocked && s.pinnedStyle && !live) { autoLiveDone = true; viewStyle = s.pinnedStyle; goLive(); }
@@ -84,7 +85,7 @@ window.verci.onSettings((s) => {
   if (isApp && wasUnlocked === false && s.unlocked && !live) { goLive(); window.verci.setSetting('style', viewStyle); }
   wasUnlocked = !!s.unlocked;
   $('btn-lock').title = s.unlocked ? 'Hide controls (L)' : 'Unlock — redeem your code';
-  renderChrome();
+  renderChrome(); edgeTick();
 });
 window.verci.onTrack((t) => {
   const changed = !t || !track || t.art !== track.art || t.key !== track.key;
@@ -94,7 +95,7 @@ window.verci.onTrack((t) => {
   $('src-spotify').classList.toggle('on', !!t && /spotify/i.test(app));
   $('src-music').classList.toggle('on', !!t && /apple|itunes|music/i.test(app) && !/spotify/i.test(app));
 });
-window.verci.onFullscreen && window.verci.onFullscreen((v) => { document.body.classList.toggle('fs', v); applyStyle(viewStyle); });
+window.verci.onFullscreen && window.verci.onFullscreen((v) => { document.body.classList.toggle('fs', v); applyStyle(viewStyle); edgeApply(); });
 window.verci.ready();
 
 // ---------- app chrome: gallery, menus ----------
@@ -122,13 +123,75 @@ if (isApp) {
   // Pin = make the style you are looking at your default: free for everyone, selected again every time the app opens.
   $('btn-pin').onclick = () => { const unpin = settings.pinnedStyle === viewStyle; window.verci.setSetting('pinnedStyle', unpin ? null : viewStyle); if (!unpin) window.verci.setSetting('style', viewStyle); };
   $('btn-refresh').onclick = () => window.verci.refresh();
+  $('btn-edge').onclick = () => window.verci.setSetting('edge', settings.edge === false);
   const setLock = (v) => { locked = v; document.body.classList.toggle('locked', v); closeMenu(); applyStyle(viewStyle); };
+  // ---------- screen recording (window + the song's audio) at the screen's full refresh rate ----------
+  let recorder = null, recStream = null, recQueue = Promise.resolve(), recLocked = false, recCtx = null, recSink = null;
+  window.verci.onAudio((who, b) => { if (who === 'rec' && recSink) recSink(b); else if (who === 'viz') Edge.feed(b); });
+  const measureFps = () => new Promise((res) => { const t = []; let n = 0; const f = (now) => { t.push(now); if (++n < 45) requestAnimationFrame(f); else { const d = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b); res(Math.min(240, Math.max(30, Math.round(1000 / d[d.length >> 1])))); } }; requestAnimationFrame(f); });
+  const toast = (msg) => { const d = document.createElement('div'); d.className = 'toast'; d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4500); };
+  async function startRec() {
+    if (!settings.unlocked) return openRedeem();
+    if (recorder) return;
+    closeMenu();
+    if (!locked && !document.body.classList.contains('fs')) { recLocked = true; setLock(true); } else recLocked = false;   // record the clean lyrics view, not the buttons
+    await new Promise((r) => setTimeout(r, 400));
+    try {
+      const fps = await measureFps();
+      // Audio: only the music app's own sound (never other apps), via a small helper; if that is unavailable, fall back to system audio
+      const oneApp = await window.verci.audioStart('rec', (track && track.app) || 'Spotify');
+      recStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: fps, max: fps }, cursor: 'never' }, audio: oneApp ? false : { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      recCtx = new AudioContext({ sampleRate: 48000, latencyHint: 'interactive' });
+      await recCtx.resume();
+      await recCtx.audioWorklet.addModule('audio-worklet.js');
+      let source;
+      if (oneApp) { source = new AudioWorkletNode(recCtx, 'pcm-source', { outputChannelCount: [2] }); recSink = (b) => source.port.postMessage(b); }
+      else source = recCtx.createMediaStreamSource(new MediaStream(recStream.getAudioTracks()));
+      const lev = new AudioWorkletNode(recCtx, 'leveler', { outputChannelCount: [2], processorOptions: { targetDb: -14 } });
+      const lim = recCtx.createDynamicsCompressor(); lim.threshold.value = -8; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+      const clip = recCtx.createWaveShaper(); const cv = new Float32Array(4097);
+      for (let i = 0; i < cv.length; i++) { const x = (i / 2048) - 1, a = Math.abs(x); cv[i] = a < .7 ? x : Math.sign(x) * (.7 + .1 * Math.tanh((a - .7) * 6)); }
+      clip.curve = cv;
+      const dest = recCtx.createMediaStreamDestination();
+      source.connect(lev); lev.connect(lim); lim.connect(clip); clip.connect(dest);   // never connected to the speakers
+      const mixed = new MediaStream([...recStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
+      const mime = ['video/mp4;codecs=avc1.640034,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+      const st = recStream.getVideoTracks()[0].getSettings();
+      const bits = Math.min(80e6, Math.max(12e6, (st.width || 1920) * (st.height || 1080) * (st.frameRate || fps) * 0.18));
+      if (!(await window.verci.recStart(ext))) throw new Error('not allowed');
+      recorder = new MediaRecorder(mixed, { mimeType: mime, videoBitsPerSecond: bits, audioBitsPerSecond: 256000 });
+      recorder.ondataavailable = (e) => { if (e.data.size) recQueue = recQueue.then(() => e.data.arrayBuffer()).then((b) => window.verci.recChunk(b)); };
+      recorder.onstop = async () => {
+        recStream.getTracks().forEach((t) => t.stop()); recSink = null; window.verci.audioStop('rec'); if (recCtx) { recCtx.close(); recCtx = null; }
+        await recQueue; const f = await window.verci.recStop();
+        recorder = null; recStream = null; document.body.classList.remove('recording');
+        if (recLocked) setLock(false);
+        toast(f ? 'Recording saved — opened in Explorer' : 'Recording stopped');
+      };
+      recStream.getVideoTracks()[0].onended = () => stopRec();
+      recorder.start(1000);
+      document.body.classList.add('recording');
+      console.log('recording', oneApp ? 'one-app-audio' : 'system-audio', ext, Math.round(st.frameRate || 0) + 'fps', Math.round(bits / 1e6) + 'Mbps');
+    } catch (err) {
+      console.log('record error:', err && (err.name + ': ' + err.message));
+      if (recStream) recStream.getTracks().forEach((t) => t.stop());
+      recSink = null; window.verci.audioStop('rec'); if (recCtx) { recCtx.close(); recCtx = null; }
+      recorder = null; recStream = null; if (recLocked) setLock(false);
+      toast('Could not start recording');
+    }
+  }
+  function stopRec() { if (recorder && recorder.state !== 'inactive') recorder.stop(); }
+  const toggleRec = () => (recorder ? stopRec() : startRec());
+  $('btn-rec').onclick = toggleRec;
+
   $('btn-lock').onclick = () => { if (!settings.unlocked) openRedeem(); else setLock(true); };
   document.addEventListener('keydown', (e) => {
-    if ((e.key === 'l' || e.key === 'L') && !typing(e.target) && (settings.unlocked || locked)) setLock(!locked);
+    if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.altKey && !e.metaKey && !typing(e.target)) toggleRec();
+    else if ((e.key === 'l' || e.key === 'L') && !typing(e.target) && (settings.unlocked || locked)) setLock(!locked);
     else if (e.key === 'ArrowLeft') $('arrow-l').click();
     else if (e.key === 'ArrowRight') $('arrow-r').click();
-    else if (e.key === 'Escape') { if (locked) setLock(false); else closeMenu(); }
+    else if (e.key === 'Escape') { if (recorder) stopRec(); else if (locked) setLock(false); else closeMenu(); }
   });
 
   const pop = $('popover'); let openMenu = null;
@@ -138,12 +201,15 @@ if (isApp) {
     font: () => Object.keys(FONTS).map((f) => item(f, (settings.font || 'Modern') === f, () => window.verci.setSetting('font', f))),
     screen: () => [
       item('Full screen (F11)', document.body.classList.contains('fs'), () => window.verci.toggleFullscreen()),
+      item(recorder ? 'Stop recording (R)' : 'Record screen + song (R)', !!recorder, () => toggleRec()),
     ],
     aesthetics: () => [
       { hd: 'Accent' }, { sw: true },
       { hd: 'Texture' }, item('Film grain', settings.grain !== false, () => window.verci.setSetting('grain', settings.grain === false)),
       { hd: 'Lyrics' }, item('Translate to English', settings.translate !== false, () => window.verci.setSetting('translate', settings.translate === false)),
-      { hd: 'Motion' }, item('Impact shake', settings.shake !== false, () => window.verci.setSetting('shake', settings.shake === false)),
+      { hd: 'Edge light (full screen)' }, { edgeSw: true },
+      { hd: 'Motion' }, item('Audio edge lighting', settings.edge !== false, () => window.verci.setSetting('edge', settings.edge === false)),
+      item('Impact shake', settings.shake !== false, () => window.verci.setSetting('shake', settings.shake === false)),
       { slider: true },
     ],
   };
@@ -160,6 +226,15 @@ if (isApp) {
         inp.value = settings.shakeIntensity ?? 35; val.textContent = inp.value;
         inp.oninput = () => { val.textContent = inp.value; for (const sc of Object.values(SCENES)) sc.setShake && sc.setShake({ on: settings.shake !== false, intensity: inp.value / 100 }); };
         inp.onchange = () => window.verci.setSetting('shakeIntensity', +inp.value);
+        pop.appendChild(d);
+      }
+      else if (r.edgeSw) {
+        const d = document.createElement('div'); d.className = 'sw';
+        [['pink', 'Pink', '#ff5fc8,#b0208f'], ['red', 'Red', '#ff6a4d,#a8001f'], ['blue', 'Blue', '#7fe0ff,#1b30c8'], ['purple', 'Purple', '#d9a0ff,#4a22b8']].forEach(([k, n, g]) => {
+          const i = document.createElement('i'); i.title = n + ' gradient'; i.style.background = `linear-gradient(135deg, ${g})`;
+          if ((settings.edgeColor || 'pink') === k) i.className = 'on';
+          i.onclick = () => { window.verci.setSetting('edgeColor', k); closeMenu(); }; d.appendChild(i);
+        });
         pop.appendChild(d);
       }
       else if (r.sw) {
@@ -224,9 +299,19 @@ function buildLine(line) {
 }
 const clearText = () => { cur.textContent = ''; prev.textContent = next.textContent = next2.textContent = ''; };
 
+// The edge lighting is a full-screen effect only
+function edgeApply() { Edge.configure({ enabled: isApp && settings.edge !== false && document.body.classList.contains('fs'), color: settings.edgeColor }); }
+// listen to the music app for the border lighting only while a song is really playing in the live view
+function edgeTick() { Edge.listen(isApp && settings.edge !== false && live && settings.unlocked && track && track.playing ? (track.app || 'Spotify') : null); }
+setInterval(edgeTick, 1000);
+
 function frame() {
   requestAnimationFrame(frame);
   const t = T();
+  if (isApp) {
+    Edge.draw(performance.now());
+    if (t && t.lyrics) { const pp = position(t), li = findLine(t.lyrics, pp); let wk = -1; if (li >= 0) { const ws = t.lyrics[li].words; for (let j = 0; j < ws.length; j++) if (pp >= ws[j].start) wk = j; } Edge.wordKey(li * 1000 + wk); }
+  }
   if (Scene) return frameScene(t);
   if (stage.classList.contains('messages')) return frameThread(t);
   if (!t) { clearText(); status.textContent = ''; curIdx = -2; return; }
