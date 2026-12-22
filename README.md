@@ -21,7 +21,6 @@ npm run dist
 
 - Lyrics come from [LRCLIB](https://lrclib.net); album art from the iTunes Search API.
 - Translations (optional, on by default) use Google Translate's public web endpoint; only the lyric words are sent.
-- Some ideas are inspired by [backlit](https://github.com/VedSoni-dev/backlit) (MIT): the word-timing lookup and the album-colour palette code in `src/renderer/palette.js`.
 
 ## Licence
 

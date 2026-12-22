@@ -1,4 +1,3 @@
-// Ported from backlit (MIT) lib/palette.ts
 // Album art → the glow's colours. Pure maths over RGBA pixels (the caller draws the art small onto a canvas),
 // so it is testable without a DOM.
 
