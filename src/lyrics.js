@@ -53,6 +53,14 @@ async function fetchWordSynced({ title, artist, durationSec }) {
     lines.push({ start: ws[0].start, end: ws[ws.length - 1].end, text: ws.map((w) => w.text).join(' '), words: ws });
   }
   lines.sort((a, b) => a.start - b.start);
+  // Word-timed files sometimes leave out backing-vocal lines ("(Oh, oh, oh)"): add any line the
+  // plain line-timed version has at a moment where no word-timed line starts.
+  try {
+    if (rec.syncedLyrics) {
+      const extra = parseLrc(rec.syncedLyrics, durationSec).filter((x) => x.text && !lines.some((l) => Math.abs(l.start - x.start) < 1200));
+      if (extra.length) { lines.push(...extra); lines.sort((a, b) => a.start - b.start); }
+    }
+  } catch (_) { /* keep the word-timed lines */ }
   return lines.length ? lines : null;
 }
 
@@ -70,6 +78,18 @@ async function fetchLyrics({ title, artist, album, durationSec }) {
   const q = (o) => new URLSearchParams(o).toString();
   try { const w = await fetchWordSynced({ title, artist, durationSec }); if (w) return w; } catch (_) { /* fall back to line timing */ }
   const attempts = [
+    // Several versions of a song exist: take the most complete one (most non-empty lines, so backing vocals like "(Oh, oh, oh)" survive) whose length matches
+    async () => {
+      if (!durationSec) return null;
+      const list = await getJson(`${BASE}/search?${q({ track_name: clean(title), artist_name: artist.split(/,|&/)[0].trim() })}`);
+      if (!Array.isArray(list)) return null;
+      const me = norm(artist).split(' ')[0] || '';
+      const count = (x) => x.syncedLyrics.split('\n').filter((l) => /^\[\d/.test(l) && l.replace(/^(\[[^\]]*\]\s*)+/, '').trim()).length;
+      const ok = list.filter((x) => x.syncedLyrics && Math.abs((x.duration || 0) - durationSec) <= 2 && norm(x.trackName) === norm(title) && (!me || norm(x.artistName).includes(me)));
+      if (!ok.length) return null;
+      ok.sort((a, b) => count(b) - count(a) || Math.abs(a.duration - durationSec) - Math.abs(b.duration - durationSec));
+      return ok[0];
+    },
     () => getJson(`${BASE}/get?${q({ track_name: title, artist_name: artist, album_name: album || '', duration: durationSec || '' })}`),
     () => getJson(`${BASE}/get?${q({ track_name: clean(title), artist_name: artist.split(/,|&/)[0].trim() })}`),
     async () => {
