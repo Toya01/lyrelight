@@ -341,6 +341,8 @@ requestAnimationFrame(frame);
 
 // ---------- iPhone-style message thread ----------
 const thread = $('thread'); let thrIdx = -9; const bub = new Map();
+// spring easing (underdamped) as a CSS linear() curve, close to iOS's message spring
+const SPRING = (() => { const w = 13, z = .74, n = 40, pts = []; for (let i = 0; i <= n; i++) { const t = i / n * 1.0, wd = w * Math.sqrt(1 - z * z); pts.push((1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + z * w / wd * Math.sin(wd * t))).toFixed(4)); } pts[n] = 1; return `linear(${pts.join(',')})`; })();
 function frameThread(t) {
   if (!t || t.status === 'loading' || !t.lyrics) { thread.textContent = ''; bub.clear(); thrIdx = -9; status.textContent = !t ? '' : t.status === 'loading' ? `${t.title} — loading lyrics…` : `${t.title}: no synced lyrics found`; return; }
   status.textContent = '';
@@ -350,14 +352,18 @@ function frameThread(t) {
   if (!fresh) { thread.textContent = ''; bub.clear(); }
   if (idx < 0) return;
   if (!thread.firstChild) { const d = document.createElement('div'); d.className = 'stamp'; d.textContent = 'Today ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }); thread.appendChild(d); }
-  for (let i = Math.max(0, idx - 3); i <= idx; i++) {
+  const before = fresh ? [...bub.values()].map(b => [b, b.offsetTop]) : [];
+  for (let i = Math.max(0, idx - 14); i <= idx; i++) {
     if (bub.has(i) || !lines[i].text) continue;
     const b = document.createElement('div');
-    b.className = 'bub ' + (i % 2 ? 'me' : 'them') + (fresh ? ' pop' : '');
+    b.className = 'bub ' + (i % 2 ? 'me' : 'them') + '';
     b.textContent = lines[i].text; thread.appendChild(b); bub.set(i, b);
+    if (fresh) b.animate([{ transform: 'translateY(10px) scale(.5)', opacity: 0, offset: 0 }, { opacity: 1, offset: .25 }, { transform: 'none', opacity: 1, offset: 1 }], { duration: 650, easing: SPRING, fill: 'backwards' });
   }
-  for (const [i, b] of bub) if (i < idx - 3) { b.remove(); bub.delete(i); }
+  const top = thread.getBoundingClientRect().top;
+  for (const [i, b] of bub) if (b.getBoundingClientRect().bottom < top - 40) { b.remove(); bub.delete(i); }
   [...bub].forEach(([i, b]) => b.style.opacity = i === idx ? 1 : .85);
+  for (const [b, y] of before) { if (!b.isConnected) continue; const d = y - b.offsetTop; if (d) b.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 650, easing: SPRING }); }
 }
 
 function frameScene(t) {
