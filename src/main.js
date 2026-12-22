@@ -115,7 +115,7 @@ function translateTrack() {
 }
 
 function startPoller() {
-  ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'smtc.ps1')], { windowsHide: true });
+  ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'smtc.ps1').replace('app.asar','app.asar.unpacked')], { windowsHide: true });
   let buf = '';
   ps.stdout.setEncoding('utf8');
   ps.stdout.on('data', (chunk) => {
@@ -193,7 +193,7 @@ app.whenReady().then(() => {
     stopCap(who);
     let done = false, pending = Buffer.alloc(0);
     const fin = (ok) => { if (done) return; done = true; if (who === 'rec') sysAudio = !ok; if (!ok) stopCap(who); resolve(ok); };
-    const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'loopback.ps1'), '-App', String(appName || 'Spotify')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    const ps = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'loopback.ps1').replace('app.asar','app.asar.unpacked'), '-App', String(appName || 'Spotify')], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
     caps[who] = ps;
     ps.stderr.on('data', (d) => { if (/READY/.test(String(d))) fin(true); });
     ps.stdout.on('data', (d) => {

@@ -23,6 +23,9 @@
       "output": "release",
       "buildResources": "build"
     },
+    "asarUnpack": [
+      "src/*.ps1"
+    ],
     "files": [
       "src/**/*",
       "package.json"
