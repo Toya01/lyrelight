@@ -5,8 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "npx electron-builder --win",
-    "dev": "electron . --dev-unlock"
+    "dist": "npx electron-builder --win"
   },
   "license": "MIT",
   "devDependencies": {

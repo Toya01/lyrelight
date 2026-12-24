@@ -1,11 +1,10 @@
 // Licence / redeem-code check.
 // The master key is NOT stored here, only a salted scrypt hash of it, so reading this file does not reveal the key.
-// For development, start the app with `npm run dev` (adds --dev-unlock) to skip the lock.
+// The only way to unlock is to redeem the master key in the app (see the repo description).
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const DEV_UNLOCK = process.argv.includes('--dev-unlock');
 const BUY_URL = '';   // TODO: where people buy a licence key (opens from "Get a license key")
 
 const MASTER_SALT = 'b09d6873ec6385335bf886241c5fd055';
@@ -21,7 +20,6 @@ function load() {
   try { unlocked = JSON.parse(fs.readFileSync(file(), 'utf8')).proof === proof(); } catch { unlocked = false; }
 }
 const isUnlocked = () => {
-  if (DEV_UNLOCK) return true;
   if (unlocked === null) load();
   return unlocked;
 };
